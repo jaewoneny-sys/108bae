@@ -503,9 +503,14 @@ function topY(lm) {
   for (const i of [0, 7, 8, 11, 12, 23, 24]) if (vis(lm[i]) >= 0.5 && (top == null || lm[i].y < top)) top = lm[i].y;
   return top;
 }
+function centerX(lm) {
+  let sum = 0, n = 0;
+  for (const i of [0, 7, 8, 11, 12, 23, 24]) if (vis(lm[i]) >= 0.5) { sum += lm[i].x; n++; }
+  return n ? sum / n : null;
+}
 function startRun() {
   S.standTop = null; S.sm = null; S.seen = false; S.posture = "up";
-  S.torso = null; S.lastSeen = 0; S.downSince = 0; S.upSince = 0; S.steadyRef = null; S.steadySince = 0;
+  S.torso = null; S.x = null; S.vx = 0; S.standX = null; S.downX = null; S.lastSeen = 0; S.downSince = 0; S.upSince = 0; S.steadyRef = null; S.steadySince = 0;
   S.lastCountT = performance.now() - MIN_GAP_MS;
   S.phase = "run"; S.runFrom = performance.now();
   if (soundSelect.value !== "off") say("시작합니다");
@@ -517,35 +522,46 @@ function track(lm, t) {
   if (top == null) {
     if (!S.seen || S.posture !== "up") return;
     const gone = t - S.lastSeen;
-    const sinking = S.sm - S.standTop > 0.05 || S.sm > 0.6;
-    if ((gone > LOST_MS && sinking) || gone > LOST_ANY_MS) { S.posture = "down"; S.upSince = 0; }
+    // 아래로 내려가다 사라진 것만 엎드림으로 본다. 옆으로 걸어 나간 것은 세지 않는다.
+    const sinking = S.sm - S.standTop > 0.05;
+    const central = S.x != null && S.x > 0.2 && S.x < 0.8 && Math.abs(S.vx) < 0.25;
+    if ((gone > LOST_MS && sinking) || (gone > LOST_ANY_MS && central)) { S.posture = "down"; S.upSince = 0; S.downX = S.standX; }
     return;
   }
   const back = !S.seen || t - S.lastSeen > 600;        // 처음 보이거나 사라졌다 다시 나타난 경우
   S.sm = back ? top : S.sm + 0.5 * (top - S.sm);
+  const cx = centerX(lm);
+  if (cx != null) {
+    if (back || S.x == null) { S.x = cx; S.vx = 0; }
+    else { const dt = Math.max(0.01, (t - S.lastSeen) / 1000), nx = S.x + 0.5 * (cx - S.x); S.vx += 0.3 * ((nx - S.x) / dt - S.vx); S.x = nx; }
+  }
   S.seen = true; S.lastSeen = t;
   if (S.standTop == null) S.standTop = S.sm;
+  if (S.standX == null) S.standX = S.x;
   if (back || S.steadyRef == null || Math.abs(S.sm - S.steadyRef) > 0.03) { S.steadyRef = S.sm; S.steadySince = t; }
   let d = S.sm - S.standTop;
   // 멀리 서서 몸이 작게 보이면 기준도 같이 줄인다(상체 길이 기준)
   const downAt = S.torso ? Math.min(DOWN_AT, Math.max(0.10, 1.2 * S.torso)) : DOWN_AT;
   const upAt = downAt / 2;
   if (t - S.steadySince > STEADY_MS && Math.abs(d) > 0.03) {   // 자리를 옮겨 선 경우: 선 높이를 다시 잡는다
-    S.standTop = S.sm; S.posture = "up"; S.downSince = S.upSince = 0; d = 0;
+    S.standTop = S.sm; S.standX = S.x; S.posture = "up"; S.downSince = S.upSince = 0; d = 0;
   }
   if (S.posture === "up") {
     if (d < 0) S.standTop = S.sm;
     else if (d < upAt) S.standTop += 0.01 * d;
     if (d < upAt) {
+      if (S.x != null) S.standX += 0.1 * (S.x - S.standX);
       const sh = avgY(lm, 11, 12), hip = avgY(lm, 23, 24);
       if (sh != null && hip != null && hip - sh > 0.03) S.torso = S.torso ? S.torso + 0.1 * (hip - sh - S.torso) : hip - sh;
     }
     if (d > downAt) {
       S.downSince = S.downSince || t;
-      if (t - S.downSince >= HOLD_DOWN_MS) { S.posture = "down"; S.upSince = 0; }
+      if (t - S.downSince >= HOLD_DOWN_MS) { S.posture = "down"; S.upSince = 0; S.downX = S.standX; }
     } else S.downSince = 0;
   } else {
-    if (d < upAt) {
+    // 엎드리기 전에 서 있던 자리로 돌아와야 1회로 센다(옆으로 옮겨 간 것은 세지 않는다)
+    const sameSpot = S.downX == null || S.x == null || Math.abs(S.x - S.downX) < 0.2;
+    if (d < upAt && sameSpot) {
       S.upSince = S.upSince || t;
       if (t - S.upSince >= HOLD_UP_MS && t - S.lastCountT >= MIN_GAP_MS) {
         S.posture = "up"; S.downSince = 0; S.lastCountT = t;
