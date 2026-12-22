@@ -82,7 +82,6 @@ class MainActivity : Activity(), SensorEventListener {
         voice = prefs.getBoolean("voice", true)
         level = prefs.getInt("level", 3).coerceIn(1, 5)
         detector.downDeg = levelDeg[level - 1]
-        target = prefs.getInt("target", 108).coerceIn(1, 9999)
         vibe = prefs.getBoolean("vibe", true)
         heightCheck = prefs.getBoolean("height", true)
         detector.useHeight = heightCheck
@@ -195,7 +194,7 @@ class MainActivity : Activity(), SensorEventListener {
             Phase.PAUSE -> "잠시 멈춤"
             Phase.DONE -> "${target}배를 마쳤습니다"
             Phase.RUN -> when (detector.state) {
-                BowDetector.State.SETTLING -> "합장하고 서 주세요"
+                BowDetector.State.SETTLING -> "합장하세요"
                 BowDetector.State.UP -> "세는 중 · 합장"
                 BowDetector.State.DOWN ->
                     if (detector.hasPressure) "엎드림 · ${-detector.dropCm}cm" else "세는 중 · 엎드림"
@@ -263,8 +262,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun setTarget(n: Int) {
-        target = n.coerceIn(1, 9999)
-        prefs.edit().putInt("target", target).apply()
+        target = n.coerceIn(1, 9999)        // 저장하지 않는다: 앱을 열 때는 항상 108
         render()
     }
 

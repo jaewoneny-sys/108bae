@@ -45,6 +45,7 @@ class BowDetector {
     private var farSince = 0L
     private var nearSince = 0L
     private var downAt = 0L
+    private var calmSince = 0L
     private var lastCountAt = 0L
 
     /** 시작/재개: delayMs 동안은 손을 모을 시간을 준 뒤 기준 자세를 읽는다. */
@@ -101,7 +102,7 @@ class BowDetector {
             }
             if (angle > downDeg) {
                 if (farSince == 0L) farSince = t
-                if (t - farSince >= HOLD_DOWN_MS) { state = State.DOWN; downAt = t; nearSince = 0L; maxDrop = 0f }
+                if (t - farSince >= HOLD_DOWN_MS) { state = State.DOWN; downAt = t; nearSince = 0L; maxDrop = 0f; calmSince = 0L }
             } else {
                 farSince = 0L
                 if (angle < ADAPT_DEG && jitter < STILL) {      // 합장 자세가 조금씩 달라지는 것을 따라간다
@@ -123,6 +124,17 @@ class BowDetector {
                 }
             } else {
                 nearSince = 0L
+                // 시작 버튼을 누르던 자세가 기준으로 잡힌 경우를 바로잡는다:
+                // 내려간 적 없이 선 높이에서 가만히 있으면 지금 자세가 합장 자세다(세지는 않는다).
+                if (jitter < STILL) { if (calmSince == 0L) calmSince = t } else calmSince = 0L
+                val standingStill = calmSince != 0L &&
+                    (if (pRefSet) maxDrop < STAND_HPA * 0.6f && t - calmSince >= REBASE_MS else t - calmSince >= 2500L)
+                if (standingStill) {
+                    ref[0] = ux; ref[1] = uy; ref[2] = uz
+                    if (pRefSet) pRef = pSm
+                    state = State.UP; farSince = 0L
+                    return Event.READY
+                }
                 if (t - downAt > RELEARN_MS) {                  // 너무 오래 돌아오지 않으면 기준 자세를 다시 읽는다
                     begin(t, 0L)
                     return Event.RELEARN
@@ -133,10 +145,11 @@ class BowDetector {
     }
 
     companion object {
-        const val SETTLE_DELAY_MS = 3000L
+        const val SETTLE_DELAY_MS = 300L       // 시작 버튼을 누른 손의 흔들림만 건너뛴다
         private const val LP = 0.15f          // 50Hz 기준 약 0.13초
         private const val STILL = 1.5f        // m/s^2, 이보다 흔들림이 작으면 가만히 있는 것
-        private const val STILL_MS = 700L
+        private const val STILL_MS = 500L
+        private const val REBASE_MS = 1500L     // 선 높이에서 이만큼 가만히 있으면 그 자세를 합장 자세로 다시 잡는다
         private const val ADAPT_DEG = 20f
         private const val HOLD_MS = 300L
         private const val HOLD_DOWN_MS = 300L // 손이 내려간 상태가 이만큼 이어져야 엎드림으로 본다
