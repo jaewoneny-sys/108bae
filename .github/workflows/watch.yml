@@ -21,8 +21,15 @@ jobs:
       # 같은 서명 키를 계속 써야 워치에서 덮어쓰기 설치가 된다
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: watch/debug.keystore
+          key: debug-keystore-v2
+      - name: Create signing key once
+        run: |
+          if [ ! -f watch/debug.keystore ]; then
+            keytool -genkeypair -keystore watch/debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
