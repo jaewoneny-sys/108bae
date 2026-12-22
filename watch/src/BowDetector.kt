@@ -105,8 +105,8 @@ class BowDetector {
         private const val UP_DEG = 25f        // 이 안쪽으로 돌아오면 다시 합장한 것
         private const val ADAPT_DEG = 20f
         private const val HOLD_MS = 300L
-        private const val HOLD_DOWN_MS = 450L // 손이 내려간 상태가 이만큼 이어져야 엎드림으로 본다
-        private const val MIN_CYCLE_MS = 2000L
+        private const val HOLD_DOWN_MS = 300L // 손이 내려간 상태가 이만큼 이어져야 엎드림으로 본다
+        private const val MIN_CYCLE_MS = 1500L
         private const val RELEARN_MS = 15000L
     }
 }
