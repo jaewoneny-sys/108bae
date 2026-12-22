@@ -37,7 +37,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var runFrom = 0L
     private var voice = true
     private var level = 3                                  // 민감도 1(둔함) ~ 5(예민)
-    private val levelDeg = floatArrayOf(70f, 65f, 60f, 55f, 48f)
+    private val levelDeg = floatArrayOf(65f, 60f, 55f, 50f, 45f)
     private val prefs by lazy { getSharedPreferences("bae108", Context.MODE_PRIVATE) }
 
     private lateinit var sensors: SensorManager

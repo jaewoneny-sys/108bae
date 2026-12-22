@@ -19,7 +19,7 @@ class BowDetector {
     var count = 0
 
     /** 기준 자세에서 이 각도만큼 벗어나면 손이 내려간 것으로 본다. 작을수록 예민하다. */
-    var downDeg = 60f
+    var downDeg = 55f
     private val upDeg = 30f          // 이 안쪽으로 돌아오면 다시 합장한 것(처음 버전과 같은 값)
 
     private val g = FloatArray(3)          // 저역 통과한 가속도 = 중력 방향
