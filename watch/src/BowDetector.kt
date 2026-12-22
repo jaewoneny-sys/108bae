@@ -18,6 +18,10 @@ class BowDetector {
         private set
     var count = 0
 
+    /** 기준 자세에서 이 각도만큼 벗어나면 손이 내려간 것으로 본다. 작을수록 예민하다. */
+    var downDeg = 60f
+    private val upDeg = 30f          // 이 안쪽으로 돌아오면 다시 합장한 것(처음 버전과 같은 값)
+
     private val g = FloatArray(3)          // 저역 통과한 가속도 = 중력 방향
     private val ref = FloatArray(3)        // 합장 자세의 중력 방향(단위 벡터)
     private var hasG = false
@@ -66,7 +70,7 @@ class BowDetector {
         val angle = Math.toDegrees(acos(dot).toDouble()).toFloat()
 
         if (state == State.UP) {
-            if (angle > DOWN_DEG) {
+            if (angle > downDeg) {
                 if (farSince == 0L) farSince = t
                 if (t - farSince >= HOLD_DOWN_MS) { state = State.DOWN; downAt = t; nearSince = 0L }
             } else {
@@ -78,7 +82,7 @@ class BowDetector {
                 }
             }
         } else {
-            if (angle < UP_DEG) {
+            if (angle < upDeg) {
                 if (nearSince == 0L) nearSince = t
                 if (t - nearSince >= HOLD_MS && t - lastCountAt >= MIN_CYCLE_MS) {
                     state = State.UP; farSince = 0L; lastCountAt = t
@@ -101,8 +105,6 @@ class BowDetector {
         private const val LP = 0.15f          // 50Hz 기준 약 0.13초
         private const val STILL = 1.5f        // m/s^2, 이보다 흔들림이 작으면 가만히 있는 것
         private const val STILL_MS = 700L
-        private const val DOWN_DEG = 70f      // 기준에서 이만큼 벗어나면 손이 내려간 것
-        private const val UP_DEG = 25f        // 이 안쪽으로 돌아오면 다시 합장한 것
         private const val ADAPT_DEG = 20f
         private const val HOLD_MS = 300L
         private const val HOLD_DOWN_MS = 300L // 손이 내려간 상태가 이만큼 이어져야 엎드림으로 본다

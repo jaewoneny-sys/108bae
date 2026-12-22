@@ -36,6 +36,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var runMs = 0L
     private var runFrom = 0L
     private var voice = true
+    private var level = 3                                  // 민감도 1(둔함) ~ 5(예민)
+    private val levelDeg = floatArrayOf(70f, 65f, 60f, 55f, 48f)
+    private val prefs by lazy { getSharedPreferences("bae108", Context.MODE_PRIVATE) }
 
     private lateinit var sensors: SensorManager
     private lateinit var vibrator: Vibrator
@@ -49,6 +52,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var timeView: TextView
     private lateinit var mainBtn: TextView
     private lateinit var voiceBtn: TextView
+    private lateinit var levelBtn: TextView
 
     private val ink = Color.parseColor("#171412")
     private val hanji = Color.parseColor("#EFE6D6")
@@ -69,6 +73,9 @@ class MainActivity : Activity(), SensorEventListener {
                 ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
             }
         }
+        voice = prefs.getBoolean("voice", true)
+        level = prefs.getInt("level", 3).coerceIn(1, 5)
+        detector.downDeg = levelDeg[level - 1]
         setContentView(buildUi())
         render()
     }
@@ -106,7 +113,13 @@ class MainActivity : Activity(), SensorEventListener {
         countView = label("0", 58f, hanji, true)
         timeView = label("", 12f, muted)
         mainBtn = button("시작", dancheong) { onMain() }
-        voiceBtn = button("", null) { voice = !voice; render() }
+        voiceBtn = button("", null) { voice = !voice; prefs.edit().putBoolean("voice", voice).apply(); render() }
+        levelBtn = button("", null) {
+            level = if (level >= 5) 1 else level + 1
+            detector.downDeg = levelDeg[level - 1]
+            prefs.edit().putInt("level", level).apply()
+            render()
+        }
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val minus = button("−1", null) { adjust(-1) }
@@ -123,6 +136,7 @@ class MainActivity : Activity(), SensorEventListener {
         col.addView(timeView, wide(0))
         col.addView(mainBtn, wide(8))
         col.addView(row, wide(8))
+        col.addView(levelBtn, wide(8))
         col.addView(voiceBtn, wide(8))
         col.addView(reset, wide(8))
 
@@ -142,6 +156,7 @@ class MainActivity : Activity(), SensorEventListener {
             Phase.DONE -> "다시 하기"
         }
         voiceBtn.text = if (voice) "소리 켬" else "소리 끔"
+        levelBtn.text = "민감도 $level / 5"
         statusView.text = when (phase) {
             Phase.IDLE -> "시작 누르고 합장"
             Phase.PAUSE -> "잠시 멈춤"
