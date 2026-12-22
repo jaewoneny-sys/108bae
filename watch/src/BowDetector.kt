@@ -68,7 +68,7 @@ class BowDetector {
         if (state == State.UP) {
             if (angle > DOWN_DEG) {
                 if (farSince == 0L) farSince = t
-                if (t - farSince >= HOLD_MS) { state = State.DOWN; downAt = t; nearSince = 0L }
+                if (t - farSince >= HOLD_DOWN_MS) { state = State.DOWN; downAt = t; nearSince = 0L }
             } else {
                 farSince = 0L
                 if (angle < ADAPT_DEG && jitter < STILL) {      // 합장 자세가 조금씩 달라지는 것을 따라간다
@@ -101,11 +101,12 @@ class BowDetector {
         private const val LP = 0.15f          // 50Hz 기준 약 0.13초
         private const val STILL = 1.5f        // m/s^2, 이보다 흔들림이 작으면 가만히 있는 것
         private const val STILL_MS = 700L
-        private const val DOWN_DEG = 55f      // 기준에서 이만큼 벗어나면 손이 내려간 것
-        private const val UP_DEG = 30f        // 이 안쪽으로 돌아오면 다시 합장한 것
+        private const val DOWN_DEG = 70f      // 기준에서 이만큼 벗어나면 손이 내려간 것
+        private const val UP_DEG = 25f        // 이 안쪽으로 돌아오면 다시 합장한 것
         private const val ADAPT_DEG = 20f
         private const val HOLD_MS = 300L
-        private const val MIN_CYCLE_MS = 1500L
+        private const val HOLD_DOWN_MS = 450L // 손이 내려간 상태가 이만큼 이어져야 엎드림으로 본다
+        private const val MIN_CYCLE_MS = 2000L
         private const val RELEARN_MS = 15000L
     }
 }
