@@ -38,6 +38,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var runFrom = 0L
     private var voice = true
     private var heightCheck = true
+    private var vibe = true                                // 한 번 셀 때마다 울리는 진동
     private var level = 3                                  // 민감도 1(둔함) ~ 5(예민)
     private val levelDeg = floatArrayOf(65f, 60f, 55f, 50f, 45f)
     private val prefs by lazy { getSharedPreferences("bae108", Context.MODE_PRIVATE) }
@@ -57,6 +58,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var levelBtn: TextView
     private lateinit var heightBtn: TextView
     private lateinit var targetBtn: TextView
+    private lateinit var vibeBtn: TextView
 
     private val ink = Color.parseColor("#171412")
     private val hanji = Color.parseColor("#EFE6D6")
@@ -81,6 +83,7 @@ class MainActivity : Activity(), SensorEventListener {
         level = prefs.getInt("level", 3).coerceIn(1, 5)
         detector.downDeg = levelDeg[level - 1]
         target = prefs.getInt("target", 108).coerceIn(1, 9999)
+        vibe = prefs.getBoolean("vibe", true)
         heightCheck = prefs.getBoolean("height", true)
         detector.useHeight = heightCheck
         setContentView(buildUi())
@@ -131,6 +134,7 @@ class MainActivity : Activity(), SensorEventListener {
         targetRow.addView(tMinus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
         targetRow.addView(targetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.4f).apply { marginEnd = dp(6) })
         targetRow.addView(tPlus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        vibeBtn = button("", null) { vibe = !vibe; prefs.edit().putBoolean("vibe", vibe).apply(); render() }
         heightBtn = button("", null) {
             heightCheck = !heightCheck
             detector.useHeight = heightCheck
@@ -162,6 +166,7 @@ class MainActivity : Activity(), SensorEventListener {
         col.addView(targetRow, wide(8))
         col.addView(levelBtn, wide(8))
         col.addView(heightBtn, wide(8))
+        col.addView(vibeBtn, wide(8))
         col.addView(voiceBtn, wide(8))
         col.addView(reset, wide(8))
 
@@ -181,6 +186,7 @@ class MainActivity : Activity(), SensorEventListener {
             Phase.DONE -> "다시 하기"
         }
         voiceBtn.text = if (voice) "소리 켬" else "소리 끔"
+        vibeBtn.text = if (vibe) "진동 켬" else "진동 끔"
         levelBtn.text = "민감도 $level / 5"
         targetBtn.text = "목표 $target"
         heightBtn.text = if (heightCheck) "서야 세기 켬" else "서야 세기 끔"
@@ -293,7 +299,7 @@ class MainActivity : Activity(), SensorEventListener {
             BowDetector.Event.COUNT -> {
                 if (detector.count >= target) finish108()
                 else {
-                    buzz(if (detector.count % 10 == 0) 250 else 60)
+                    if (vibe) buzz(if (detector.count % 10 == 0) 250 else 60)
                     say(koNum(detector.count))
                     render()
                 }
