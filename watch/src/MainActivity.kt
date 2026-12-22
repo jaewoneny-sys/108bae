@@ -30,7 +30,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     private enum class Phase { IDLE, RUN, PAUSE, DONE }
 
-    private val target = 108
+    private var target = 108
+    private val targetPresets = intArrayOf(21, 54, 108, 300, 500, 1000, 3000)
     private val detector = BowDetector()
     private var phase = Phase.IDLE
     private var runMs = 0L
@@ -55,6 +56,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var voiceBtn: TextView
     private lateinit var levelBtn: TextView
     private lateinit var heightBtn: TextView
+    private lateinit var targetBtn: TextView
 
     private val ink = Color.parseColor("#171412")
     private val hanji = Color.parseColor("#EFE6D6")
@@ -78,6 +80,7 @@ class MainActivity : Activity(), SensorEventListener {
         voice = prefs.getBoolean("voice", true)
         level = prefs.getInt("level", 3).coerceIn(1, 5)
         detector.downDeg = levelDeg[level - 1]
+        target = prefs.getInt("target", 108).coerceIn(1, 9999)
         heightCheck = prefs.getBoolean("height", true)
         detector.useHeight = heightCheck
         setContentView(buildUi())
@@ -118,6 +121,16 @@ class MainActivity : Activity(), SensorEventListener {
         timeView = label("", 12f, muted)
         mainBtn = button("시작", dancheong) { onMain() }
         voiceBtn = button("", null) { voice = !voice; prefs.edit().putBoolean("voice", voice).apply(); render() }
+        // 목표 횟수: 가운데를 누르면 자주 쓰는 값으로 넘어가고, 양옆 −/+ 로 1씩(길게 누르면 10씩) 바꾼다
+        targetBtn = button("", null) {
+            setTarget(targetPresets.firstOrNull { it > target } ?: targetPresets[0])
+        }
+        val tMinus = button("−", null) { setTarget(target - 1) }.apply { setOnLongClickListener { setTarget(target - 10); true } }
+        val tPlus = button("+", null) { setTarget(target + 1) }.apply { setOnLongClickListener { setTarget(target + 10); true } }
+        val targetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        targetRow.addView(tMinus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        targetRow.addView(targetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.4f).apply { marginEnd = dp(6) })
+        targetRow.addView(tPlus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         heightBtn = button("", null) {
             heightCheck = !heightCheck
             detector.useHeight = heightCheck
@@ -146,6 +159,7 @@ class MainActivity : Activity(), SensorEventListener {
         col.addView(timeView, wide(0))
         col.addView(mainBtn, wide(8))
         col.addView(row, wide(8))
+        col.addView(targetRow, wide(8))
         col.addView(levelBtn, wide(8))
         col.addView(heightBtn, wide(8))
         col.addView(voiceBtn, wide(8))
@@ -168,6 +182,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         voiceBtn.text = if (voice) "소리 켬" else "소리 끔"
         levelBtn.text = "민감도 $level / 5"
+        targetBtn.text = "목표 $target"
         heightBtn.text = if (heightCheck) "서야 세기 켬" else "서야 세기 끔"
         statusView.text = when (phase) {
             Phase.IDLE -> "시작 누르고 합장"
@@ -238,6 +253,12 @@ class MainActivity : Activity(), SensorEventListener {
         runMs = 0L
         detector.count = 0
         tts?.stop()
+        render()
+    }
+
+    private fun setTarget(n: Int) {
+        target = n.coerceIn(1, 9999)
+        prefs.edit().putInt("target", target).apply()
         render()
     }
 
