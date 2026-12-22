@@ -11,8 +11,21 @@ android {
         applicationId = "io.github.jaewoneny.bae108"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+    // 시험판 서명 키는 빌드 서버가 한 번 만들어 보관해 두고 계속 쓴다(저장소에는 넣지 않는다).
+    // 빌드마다 키가 바뀌면 워치에서 덮어쓰기 설치가 안 된다.
+    signingConfigs {
+        getByName("debug") {
+            val ks = file("debug.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
