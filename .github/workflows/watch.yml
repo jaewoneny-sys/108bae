@@ -1,0 +1,40 @@
+name: Build watch app
+on:
+  push:
+    paths:
+      - "watch/**"
+      - ".github/workflows/watch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # 같은 서명 키를 계속 써야 워치에서 덮어쓰기 설치가 된다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        working-directory: watch
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Collect APK
+        run: cp watch/build/outputs/apk/debug/*.apk bae108-watch.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: watch-latest
+          name: "워치용 108배 카운터 (최신 빌드)"
+          body: "갤럭시 워치(Wear OS)용 시험판. 스토어 없이 직접 설치하는 파일입니다."
+          prerelease: true
+          files: bae108-watch.apk
