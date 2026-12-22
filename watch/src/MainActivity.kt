@@ -36,6 +36,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var runMs = 0L
     private var runFrom = 0L
     private var voice = true
+    private var heightCheck = true
     private var level = 3                                  // 민감도 1(둔함) ~ 5(예민)
     private val levelDeg = floatArrayOf(65f, 60f, 55f, 50f, 45f)
     private val prefs by lazy { getSharedPreferences("bae108", Context.MODE_PRIVATE) }
@@ -53,6 +54,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var mainBtn: TextView
     private lateinit var voiceBtn: TextView
     private lateinit var levelBtn: TextView
+    private lateinit var heightBtn: TextView
 
     private val ink = Color.parseColor("#171412")
     private val hanji = Color.parseColor("#EFE6D6")
@@ -76,6 +78,8 @@ class MainActivity : Activity(), SensorEventListener {
         voice = prefs.getBoolean("voice", true)
         level = prefs.getInt("level", 3).coerceIn(1, 5)
         detector.downDeg = levelDeg[level - 1]
+        heightCheck = prefs.getBoolean("height", true)
+        detector.useHeight = heightCheck
         setContentView(buildUi())
         render()
     }
@@ -114,6 +118,12 @@ class MainActivity : Activity(), SensorEventListener {
         timeView = label("", 12f, muted)
         mainBtn = button("시작", dancheong) { onMain() }
         voiceBtn = button("", null) { voice = !voice; prefs.edit().putBoolean("voice", voice).apply(); render() }
+        heightBtn = button("", null) {
+            heightCheck = !heightCheck
+            detector.useHeight = heightCheck
+            prefs.edit().putBoolean("height", heightCheck).apply()
+            render()
+        }
         levelBtn = button("", null) {
             level = if (level >= 5) 1 else level + 1
             detector.downDeg = levelDeg[level - 1]
@@ -137,6 +147,7 @@ class MainActivity : Activity(), SensorEventListener {
         col.addView(mainBtn, wide(8))
         col.addView(row, wide(8))
         col.addView(levelBtn, wide(8))
+        col.addView(heightBtn, wide(8))
         col.addView(voiceBtn, wide(8))
         col.addView(reset, wide(8))
 
@@ -157,6 +168,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         voiceBtn.text = if (voice) "소리 켬" else "소리 끔"
         levelBtn.text = "민감도 $level / 5"
+        heightBtn.text = if (heightCheck) "서야 세기 켬" else "서야 세기 끔"
         statusView.text = when (phase) {
             Phase.IDLE -> "시작 누르고 합장"
             Phase.PAUSE -> "잠시 멈춤"
@@ -164,7 +176,8 @@ class MainActivity : Activity(), SensorEventListener {
             Phase.RUN -> when (detector.state) {
                 BowDetector.State.SETTLING -> "합장하고 서 주세요"
                 BowDetector.State.UP -> "세는 중 · 합장"
-                BowDetector.State.DOWN -> "세는 중 · 엎드림"
+                BowDetector.State.DOWN ->
+                    if (detector.hasPressure) "엎드림 · ${-detector.dropCm}cm" else "세는 중 · 엎드림"
             }
         }
         val s = elapsedMs() / 1000
@@ -195,6 +208,9 @@ class MainActivity : Activity(), SensorEventListener {
         runFrom = SystemClock.elapsedRealtime()
         detector.begin(SystemClock.elapsedRealtime())
         sensors.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME)
+        sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
+            sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        }
         wakeLock?.let { if (!it.isHeld) it.acquire(2 * 60 * 60 * 1000L) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buzz(40)
@@ -242,6 +258,10 @@ class MainActivity : Activity(), SensorEventListener {
     // ---------- 센서 ----------
     override fun onSensorChanged(e: SensorEvent) {
         if (phase != Phase.RUN) return
+        if (e.sensor.type == Sensor.TYPE_PRESSURE) {
+            detector.onPressure(e.values[0], e.timestamp / 1_000_000L)
+            return
+        }
         val before = detector.state
         when (detector.onAccel(e.values[0], e.values[1], e.values[2], e.timestamp / 1_000_000L)) {
             BowDetector.Event.READY -> {
